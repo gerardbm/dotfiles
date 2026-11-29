@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+#
+# Description: compress vieos to MP4 / H.264
+#
+# Use: vidopt WIDTH video1 video2 ...
+
+set -u
+
+if [[ $# -lt 2 ]]; then
+    echo "Use: vidopt <width> video1 [video2 ...]"
+    echo "Example: vidopt 1376 video1.webm video2.mp4"
+    exit 1
+fi
+
+WIDTH="$1"
+shift
+
+# Width validation
+if ! [[ "$WIDTH" =~ ^[0-9]+$ ]] || (( WIDTH < 2 )); then
+    echo "Error: the width value must be a positive integer number."
+    exit 1
+fi
+
+# Check dependencies
+if ! command -v ffmpeg >/dev/null 2>&1; then
+    echo "Error: ffmpeg required. Install it."
+    exit 1
+fi
+
+for INPUT in "$@"; do
+
+    if [[ ! -f "$INPUT" ]]; then
+        echo "Warning: It does not exist: $INPUT"
+        continue
+    fi
+
+    DIR=$(dirname -- "$INPUT")
+    FILE=$(basename -- "$INPUT")
+    NAME="${FILE%.*}"
+
+    OUTPUT="${DIR}/${NAME}_opt.mp4"
+
+    if [[ -e "$OUTPUT" ]]; then
+        echo "Warning: It exists $OUTPUT. Skipping."
+        continue
+    fi
+
+    echo
+    echo "======================================"
+    echo "Input : $INPUT"
+    echo "Output : $OUTPUT"
+    echo "Max width: $WIDTH px"
+    echo "======================================"
+
+    ffmpeg -n -i "$INPUT" \
+        -map 0:v:0 \
+        -map '0:a?' \
+        -vf "scale=w='trunc(min(iw,${WIDTH})/2)*2':h=-2" \
+        -c:v libx264 \
+        -preset slow \
+        -crf 23 \
+        -profile:v main \
+        -pix_fmt yuv420p \
+        -c:a aac \
+        -b:a 128k \
+        -movflags +faststart \
+        "$OUTPUT"
+
+    if [[ $? -eq 0 ]]; then
+        echo "OK: $OUTPUT"
+    else
+        echo "ERROR processing: $INPUT"
+    fi
+
+done
+
+echo
+echo "Process completed."
