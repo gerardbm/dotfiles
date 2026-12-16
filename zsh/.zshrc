@@ -424,8 +424,8 @@ vifmx() {
 
 lsix() {
 	setopt localoptions nonomatch
-	sxiv -t -- *.(png|PNG|jpg|JPG|jpeg|JPEG|bmp|BMP|gif|GIF|tiff|TIFF)(N)
-	\ 2>/dev/null
+	sxiv -t -- *.(png|PNG|jpg|JPG|jpeg|JPEG|bmp|BMP|gif|GIF|tiff|TIFF)(N) \
+		2>/dev/null
 }
 
 # --------------------------------------------------
