@@ -318,6 +318,7 @@ alias -g CA='2>&1 | cat -A'
 alias -g NE='2> /dev/null'
 alias -g NUL='> /dev/null 2>&1'
 alias -g CC='| tr -d "\n" | xsel -b'
+alias -g CN='| xsel -b'
 
 # Convert utilities
 alias convertao='magick -alpha on'
