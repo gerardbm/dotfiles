@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#
+# Description: read Markdown files with Zathura (temporary PDF)
+
+input="$1"
+
+if [[ -z "$input" || ! -f "$input" ]]; then
+	echo "Ús: mdv fitxer.md"
+	exit 1
+fi
+
+output=$(mktemp --suffix=.pdf) || exit 1
+
+pandoc "$input" \
+	--pdf-engine=pdflatex \
+	-V fontsize=12pt \
+	-V geometry:margin=2.5cm \
+	-V fontfamily=tgpagella \
+	-V monofont="lmtt" \
+	-o "$output" || {
+		rm -f "$output"
+		exit 1
+	}
+
+zathura "$output" >/dev/null 2>&1 &
