@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#
+# Description: Youtube browser using duckduckgo.
+
+if [ "$#" -ne 2 ]; then
+    echo "How to use: yts <qualitat> <url>"
+    echo "For example: yts 500 https://www.youtube.com/watch?v=..."
+    exit 1
+fi
+
+QUALITY="$1"
+URL="$2"
+
+yt-dlp -f "b[height<=${QUALITY}]/bv*[height<=${QUALITY}]+ba" "$URL"
