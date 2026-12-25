@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+#
+# Description: Download lyrics using the LRCLIB API.
+
+import argparse
+import re
+import sys
+import time
+from pathlib import Path
+
+import requests
+from mutagen import File as MutagenFile
+
+LYRICS_DIR = Path("/home/gerard/Workspace/lyrics")
+API_URL = "https://lrclib.net/api/get"
+
+USER_AGENT = (
+    "GerardLyricsDownloader/1.0 "
+    "(https://gitlab.com/gerardbm/lyrics)"
+)
+
+AUDIO_EXTENSIONS = {
+    ".mp3", ".flac", ".m4a", ".mp4", ".ogg",
+    ".opus", ".oga", ".wav", ".aiff", ".wma"
+}
+
+def tag_value(tags, name):
+    value = tags.get(name)
+    if isinstance(value, list):
+        value = value[0] if value else None
+    return str(value).strip() if value else None
+
+def safe_filename(text):
+    text = re.sub(r'[\\/:*?"<>|]', "_", text)
+    return text.strip(" .")
+
+def get_metadata(path):
+    audio = MutagenFile(path, easy=True)
+
+    if audio is None or audio.info is None:
+        return None
+
+    tags = audio.tags or {}
+
+    artist = tag_value(tags, "artist")
+    title = tag_value(tags, "title")
+    album = tag_value(tags, "album")
+    duration = getattr(audio.info, "length", None)
+
+    if not artist or not title or not album or not duration:
+        return None
+
+    return artist, title, album, round(duration)
+
+def download_lyrics(session, artist, title, album, duration):
+    params = {
+        "track_name": title,
+        "artist_name": artist,
+        "album_name": album,
+        "duration": duration,
+    }
+
+    for attempt in range(4):
+        try:
+            response = session.get(
+                API_URL,
+                params=params,
+                timeout=20,
+            )
+
+            if response.status_code == 404:
+                return None
+
+            if response.status_code == 429:
+                wait = int(response.headers.get("Retry-After", 10))
+                print(f"  Rate limit reached. Waiting {wait} seconds...")
+                time.sleep(wait)
+                continue
+
+            response.raise_for_status()
+            data = response.json()
+
+            return data.get("syncedLyrics") or None
+
+        except requests.RequestException as error:
+            if attempt == 3:
+                print(f"  Connection error: {error}")
+                return None
+
+            time.sleep(2 ** attempt)
+
+    return None
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Download lyrics from LRCLIB."
+    )
+    parser.add_argument(
+        "music_folder",
+        type=Path,
+        help="Music folder to scan",
+    )
+    args = parser.parse_args()
+
+    music_folder = args.music_folder.expanduser().resolve()
+
+    if not music_folder.is_dir():
+        sys.exit(f"Directory does not exist: {music_folder}")
+
+    LYRICS_DIR.mkdir(parents=True, exist_ok=True)
+
+    tracks = sorted(
+        p for p in music_folder.rglob("*")
+        if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS
+    )
+
+    print(f"Found {len(tracks)} audio files.\n")
+
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT})
+
+    downloaded = 0
+    existing = 0
+    not_found = 0
+    skipped = 0
+
+    for index, path in enumerate(tracks, 1):
+        print(f"[{index}/{len(tracks)}] {path.name}")
+
+        metadata = get_metadata(path)
+
+        if not metadata:
+            print("  Skipping: missing metadata.")
+            skipped += 1
+            continue
+
+        artist, title, album, duration = metadata
+
+        filename = safe_filename(f"{artist} - {title}") + ".lrc"
+        output = LYRICS_DIR / filename
+
+        if output.exists():
+            print("  Already exists. Skipping.")
+            existing += 1
+            continue
+
+        lyrics = download_lyrics(
+            session, artist, title, album, duration
+        )
+
+        if not lyrics:
+            print("  No synced lyrics found.")
+            not_found += 1
+        else:
+            output.write_text(lyrics.rstrip() + "\n", encoding="utf-8")
+            print(f"  Saved: {filename}")
+            downloaded += 1
+
+        time.sleep(1.2)
+
+    print("\n--- Report ---")
+    print(f"Audio files:                  {len(tracks)}")
+    print(f"Lyrics downloaded:            {downloaded}")
+    print(f"Already present:              {existing}")
+    print(f"Not found:                    {not_found}")
+    print(f"Skipped (missing metadata):   {skipped}")
+    print(f"\nLyrics directory: {LYRICS_DIR}")
+
+if __name__ == "__main__":
+    main()
