@@ -70,8 +70,8 @@ map [fullscreen] u scroll half-up
 map [fullscreen] d scroll half-down
 
 " Fullscreen
-" map [normal]     f toggle_fullscreen
-" map [fullscreen] f toggle_fullscreen
+map [normal]     f toggle_fullscreen
+map [fullscreen] f toggle_fullscreen
 
 " Reload
 map [normal]     <C-r> reload
