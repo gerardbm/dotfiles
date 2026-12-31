@@ -72,10 +72,10 @@ end
 
 function inverse_color()
 	if var_f == nil or var_f == 1 then
-		mp.set_property("vf", "eq=1:-1")
+		mp.set_property("vf", "lavfi=[negate]")
 		var_f = 0
 	else
-		mp.set_property("vf", "eq=1:1")
+		mp.set_property("vf", "")
 		var_f = 1
 	end
 end
